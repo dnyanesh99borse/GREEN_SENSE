@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KachraWatch 🗑️</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tensorflow/4.10.0/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0a0a0a;
+  --card: #111;
+  --border: #222;
+  --accent: #ff6b00;
+  --accent2: #ffcc00;
+  --green: #00e676;
+  --red: #ff1744;
+  --text: #eee;
+  --muted: #555;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Space Mono', monospace;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Grain texture overlay */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 9999; opacity: 0.4;
+}
+
+/* ─── HEADER ─── */
+header {
+  background: #000;
+  border-bottom: 2px solid var(--accent);
+  padding: 14px 32px;
+  display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 100;
+}
+
+.brand {
+  font-family: 'Baloo 2', cursive;
+  font-size: 1.6rem; font-weight: 800;
+  letter-spacing: -1px;
+  color: #fff;
+}
+.brand .k { color: var(--accent); }
+.brand .sub { font-size: 0.65rem; color: var(--muted); font-family: 'Space Mono', monospace; display: block; margin-top: -8px; letter-spacing: 3px; }
+
+.badge {
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(255,107,0,0.1);
+  border: 1px solid var(--accent);
+  padding: 6px 14px; border-radius: 20px;
+  font-size: 0.65rem; letter-spacing: 2px; text-transform: uppercase; color: var(--accent);
+}
+.badge-dot { width: 7px; height: 7px; background: var(--accent); border-radius: 50%; animation: blink 1s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+/* ─── MAIN LAYOUT ─── */
+.container { max-width: 1300px; margin: 0 auto; padding: 28px 28px 60px; }
+
+/* ─── TOP SECTION: camera + stats ─── */
+.top-grid {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+/* Camera */
+.camera-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  position: relative;
+}
+
+.camera-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 8px;
+  font-size: 0.68rem; text-transform: uppercase; letter-spacing: 2px; color: var(--muted);
+}
+.cam-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.cam-dot.live { background: var(--green); box-shadow: 0 0 10px var(--green); animation: blink 1.2s infinite; }
+
+.video-wrap {
+  position: relative;
+  background: #000;
+  aspect-ratio: 4/3;
+}
+video {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  display: block;
+}
+canvas#overlay {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  transform: scaleX(-1);
+  pointer-events: none;
+}
+
+/* Corner brackets */
+.bracket { position: absolute; width: 20px; height: 20px; border-color: var(--accent); border-style: solid; opacity: 0.7; }
+.bracket.tl { top: 8px; left: 8px; border-width: 2px 0 0 2px; }
+.bracket.tr { top: 8px; right: 8px; border-width: 2px 2px 0 0; }
+.bracket.bl { bottom: 8px; left: 8px; border-width: 0 0 2px 2px; }
+.bracket.br { bottom: 8px; right: 8px; border-width: 0 2px 2px 0; }
+
+/* Flash border on detection */
+.video-wrap.flash { animation: borderFlash 0.6s ease; }
+@keyframes borderFlash {
+  0%{box-shadow:inset 0 0 0 3px var(--green)}
+  50%{box-shadow:inset 0 0 0 3px var(--accent2)}
+  100%{box-shadow:none}
+}
+
+#start-btn {
+  display: block; width: calc(100% - 24px); margin: 12px;
+  padding: 13px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  font-family: 'Baloo 2', cursive;
+  font-size: 1rem; font-weight: 800;
+  letter-spacing: 1px;
+  cursor: pointer; border-radius: 6px;
+  transition: all 0.2s;
+}
+#start-btn:hover { background: #ff8c00; transform: translateY(-1px); }
+#start-btn:disabled { background: #333; color: var(--muted); cursor: not-allowed; transform: none; }
+
+/* Loading overlay */
+#loading-ov {
+  position: absolute; inset: 0;
+  background: rgba(0,0,0,0.88);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+}
+.spin { width: 36px; height: 36px; border: 2px solid #222; border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.load-msg { font-size: 0.65rem; color: var(--muted); letter-spacing: 3px; text-transform: uppercase; }
+
+/* Stats panel */
+.stats-panel { display: flex; flex-direction: column; gap: 16px; }
+
+.stat-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 18px;
+}
+.stat-card h4 {
+  font-size: 0.6rem; text-transform: uppercase; letter-spacing: 3px; color: var(--muted);
+  margin-bottom: 12px;
+}
+.big-number {
+  font-family: 'Baloo 2', cursive;
+  font-size: 2.8rem; font-weight: 800;
+  color: var(--accent); line-height: 1;
+}
+.big-number.green { color: var(--green); }
+
+.row-stat {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 7px 0; border-bottom: 1px solid var(--border);
+  font-size: 0.65rem;
+}
+.row-stat:last-child { border-bottom: none; }
+.rs-label { color: var(--muted); }
+.rs-val { color: var(--accent2); font-weight: 700; }
+
+/* Alert message */
+.alert-msg {
+  background: rgba(0,230,118,0.07);
+  border: 1px solid var(--green);
+  border-radius: 8px;
+  padding: 14px 16px;
+  font-family: 'Baloo 2', cursive;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--green);
+  text-align: center;
+  opacity: 0;
+  transform: scale(0.95);
+  transition: all 0.3s;
+}
+.alert-msg.show { opacity: 1; transform: scale(1); }
+
+/* Log */
+.log-wrap {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 8px; flex: 1;
+}
+.log-wrap h4 { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 3px; color: var(--muted); padding: 12px 16px 8px; border-bottom: 1px solid var(--border); }
+#event-log { padding: 10px 14px; height: 140px; overflow-y: auto; }
+.log-line { font-size: 0.62rem; padding: 3px 0; color: var(--muted); display: flex; gap: 8px; }
+.log-line.ev { color: var(--green); }
+.log-t { opacity: 0.4; flex-shrink: 0; }
+
+/* ─── MEME GALLERY SECTION ─── */
+.gallery-header {
+  display: flex; align-items: center; gap: 14px;
+  margin-bottom: 18px;
+}
+.gallery-header h2 {
+  font-family: 'Baloo 2', cursive;
+  font-size: 1.4rem; font-weight: 800;
+  color: #fff;
+}
+.gallery-header h2 span { color: var(--accent); }
+.counter-tag {
+  background: var(--accent);
+  color: #fff; font-size: 0.65rem;
+  font-weight: 700; padding: 3px 10px;
+  border-radius: 20px; letter-spacing: 1px;
+}
+
+#meme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.meme-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  animation: popIn 0.5s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes popIn {
+  from { opacity:0; transform: scale(0.8) translateY(20px); }
+  to { opacity:1; transform: scale(1) translateY(0); }
+}
+.meme-card canvas { display: block; width: 100%; }
+.meme-card-footer {
+  padding: 10px 14px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.meme-time { font-size: 0.6rem; color: var(--muted); }
+.meme-dl {
+  background: var(--accent); color: #fff; border: none;
+  font-size: 0.62rem; padding: 5px 12px; border-radius: 4px;
+  cursor: pointer; font-family: 'Space Mono', monospace;
+  transition: background 0.2s;
+}
+.meme-dl:hover { background: #ff8c00; }
+
+.empty-state {
+  grid-column: 1/-1;
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+.empty-icon { font-size: 3rem; margin-bottom: 12px; opacity: 0.3; }
+
+/* BIG ALERT BANNER */
+#big-alert {
+  position: fixed;
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%) scale(0.8);
+  background: linear-gradient(135deg, #ff6b00, #ffcc00);
+  color: #000;
+  font-family: 'Baloo 2', cursive;
+  font-size: 2.2rem; font-weight: 800;
+  padding: 28px 60px;
+  border-radius: 12px;
+  text-align: center;
+  box-shadow: 0 0 120px rgba(255,107,0,0.7);
+  opacity: 0; pointer-events: none;
+  transition: all 0.35s cubic-bezier(0.34,1.56,0.64,1);
+  z-index: 10000;
+  line-height: 1.2;
+}
+#big-alert.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+
+@media (max-width: 900px) {
+  .top-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span><span class="k">K</span>achraWatch 🗑️</span>
+    <span class="sub">Civic Sense AI · Environmental Monitor</span>
+  </div>
+  <div class="badge">
+    <div class="badge-dot" id="live-dot"></div>
+    <span id="live-txt">Offline</span>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- TOP: Camera + Stats -->
+  <div class="top-grid">
+
+    <!-- Camera Card -->
+    <div class="camera-card">
+      <div class="camera-header">
+        <div class="cam-dot" id="cam-dot"></div>
+        <span>Live Camera Feed</span>
+      </div>
+      <div class="video-wrap" id="video-wrap">
+        <video id="video" autoplay muted playsinline></video>
+        <canvas id="overlay"></canvas>
+        <div class="bracket tl"></div>
+        <div class="bracket tr"></div>
+        <div class="bracket bl"></div>
+        <div class="bracket br"></div>
+        <div id="loading-ov">
+          <div class="spin"></div>
+          <div class="load-msg" id="load-msg">Awaiting camera</div>
+        </div>
+      </div>
+      <button id="start-btn">⚡ Start KachraWatch</button>
+    </div>
+
+    <!-- Stats Panel -->
+    <div class="stats-panel">
+
+      <div class="stat-card">
+        <h4>Culprits Caught</h4>
+        <div class="big-number green" id="throw-count">0</div>
+      </div>
+
+      <div class="stat-card">
+        <h4>Live Metrics</h4>
+        <div class="row-stat"><span class="rs-label">Model</span><span class="rs-val" id="m-model">—</span></div>
+        <div class="row-stat"><span class="rs-label">FPS</span><span class="rs-val" id="m-fps">—</span></div>
+        <div class="row-stat"><span class="rs-label">Arm Velocity</span><span class="rs-val" id="m-vel">0 px/f</span></div>
+        <div class="row-stat"><span class="rs-label">Pose</span><span class="rs-val" id="m-pose">Not detected</span></div>
+      </div>
+
+      <div class="alert-msg" id="alert-msg">🗑️ कचरा फेंकते पकड़े गए!</div>
+
+      <div class="log-wrap">
+        <h4>Event Log</h4>
+        <div id="event-log"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MEME GALLERY -->
+  <div class="gallery-header">
+    <h2>🚨 <span>Hall of Shame</span></h2>
+    <div class="counter-tag" id="meme-count-tag">0 caught</div>
+  </div>
+
+  <div id="meme-grid">
+    <div class="empty-state" id="empty-state">
+      <div class="empty-icon">👀</div>
+      <div>No culprits caught yet...<br>Start the camera and throw something!</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Big alert popup -->
+<div id="big-alert">🗑️ कचरा फेंकने वाला<br>पकड़ा गया!</div>
+
+<script>
+// ─── ELEMENTS ───────────────────────────────
+const video     = document.getElementById('video');
+const overlay   = document.getElementById('overlay');
+const ctx       = overlay.getContext('2d');
+const startBtn  = document.getElementById('start-btn');
+const videoWrap = document.getElementById('video-wrap');
+const loadingOv = document.getElementById('loading-ov');
+const memeGrid  = document.getElementById('meme-grid');
+
+// ─── STATE ──────────────────────────────────
+let detector   = null;
+let throwCount = 0;
+let frameCount = 0;
+let lastFpsTime = Date.now();
+let fps = 0;
+const wristHistory = { left: [], right: [] };
+let lastThrowTime = 0;
+const THROW_COOLDOWN = 2500;
+
+// Meme texts (rotated for variety)
+const memeTexts = [
+  { top: "पकड़े गए भाईसाहब! 😂", bottom: "क्यों भाई फेंक दिया\nयहाँ पे भी कचरा!" },
+  { top: "ये क्या कर रहे हो?! 🤦", bottom: "सड़क कोई\nकचराघर नहीं है!" },
+  { top: "बहुत बुरी बात! 😡", bottom: "देश को साफ़ रखो\nकचरा मत फेंको!" },
+  { top: "शर्म करो भाई! 🙈", bottom: "क्यों भाई फेंक दिया\nयहाँ पे भी कचरा!" },
+  { top: "पुलिस बुलाऊँ क्या? 😤", bottom: "कचरा कूड़ेदान में\nडालो, यहाँ नहीं!" },
+];
+let memeIdx = 0;
+
+// ─── LOGGING ────────────────────────────────
+function log(msg, isEv = false) {
+  const el = document.getElementById('event-log');
+  const t  = new Date().toLocaleTimeString('en', { hour12:false });
+  const d  = document.createElement('div');
+  d.className = 'log-line' + (isEv ? ' ev' : '');
+  d.innerHTML = `<span class="log-t">${t}</span><span>${msg}</span>`;
+  el.appendChild(d);
+  el.scrollTop = el.scrollHeight;
+  while (el.children.length > 60) el.removeChild(el.firstChild);
+}
+
+// ─── FPS UPDATE ─────────────────────────────
+function updateFPS() {
+  const now = Date.now();
+  if (now - lastFpsTime > 600) {
+    fps = frameCount / ((now - lastFpsTime) / 1000);
+    frameCount = 0;
+    lastFpsTime = now;
+    document.getElementById('m-fps').textContent = fps.toFixed(0);
+  }
+  frameCount++;
+}
+
+// ─── MEME GENERATOR ─────────────────────────
+function generateMeme(videoEl) {
+  const W = videoEl.videoWidth || 640;
+  const H = videoEl.videoHeight || 480;
+
+  // Capture frame
+  const cap = document.createElement('canvas');
+  cap.width = W; cap.height = H;
+  const cc = cap.getContext('2d');
+  // flip back to normal (video is CSS-mirrored, but raw frame is not)
+  cc.save();
+  cc.translate(W, 0);
+  cc.scale(-1, 1);
+  cc.drawImage(videoEl, 0, 0, W, H);
+  cc.restore();
+
+  const txt = memeTexts[memeIdx % memeTexts.length];
+  memeIdx++;
+
+  // ── Meme canvas ──
+  const mc = document.createElement('canvas');
+  const PAD_TOP = 70, PAD_BOT = 90;
+  mc.width  = W;
+  mc.height = H + PAD_TOP + PAD_BOT;
+  const mc2 = mc.getContext('2d');
+
+  // Dark background
+  mc2.fillStyle = '#111';
+  mc2.fillRect(0, 0, mc.width, mc.height);
+
+  // Photo
+  mc2.drawImage(cap, 0, PAD_TOP, W, H);
+
+  // Subtle vignette
+  const vig = mc2.createRadialGradient(W/2, PAD_TOP+H/2, H*0.3, W/2, PAD_TOP+H/2, H*0.8);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.5)');
+  mc2.fillStyle = vig;
+  mc2.fillRect(0, PAD_TOP, W, H);
+
+  // Orange strip top
+  mc2.fillStyle = '#ff6b00';
+  mc2.fillRect(0, 0, W, PAD_TOP);
+
+  // Top text (bold Impact-style)
+  drawMemeText(mc2, txt.top, W/2, PAD_TOP/2 + 4, W - 40, 28, '#fff', '#000', 3);
+
+  // Bottom strip
+  mc2.fillStyle = '#ffcc00';
+  mc2.fillRect(0, PAD_TOP + H, W, PAD_BOT);
+
+  // Bottom Hindi text  
+  const lines = txt.bottom.split('\n');
+  const lineH = 28;
+  const totalH = lines.length * lineH;
+  const startY = PAD_TOP + H + (PAD_BOT - totalH)/2 + lineH * 0.5;
+  lines.forEach((line, i) => {
+    drawMemeText(mc2, line, W/2, startY + i * lineH, W - 40, 22, '#000', '#ff6b00', 2);
+  });
+
+  // KachraWatch watermark
+  mc2.font = 'bold 13px Space Mono, monospace';
+  mc2.fillStyle = 'rgba(255,255,255,0.35)';
+  mc2.textAlign = 'right';
+  mc2.fillText('KachraWatch 🗑️', W - 10, PAD_TOP + H - 10);
+
+  return mc;
+}
+
+function drawMemeText(ctx2d, text, x, y, maxW, size, color, stroke, strokeW) {
+  ctx2d.save();
+  ctx2d.textAlign = 'center';
+  ctx2d.textBaseline = 'middle';
+
+  // Try to fit text
+  let fontSize = size;
+  ctx2d.font = `900 ${fontSize}px "Baloo 2", cursive`;
+  while (ctx2d.measureText(text).width > maxW && fontSize > 10) {
+    fontSize -= 1;
+    ctx2d.font = `900 ${fontSize}px "Baloo 2", cursive`;
+  }
+
+  ctx2d.strokeStyle = stroke;
+  ctx2d.lineWidth   = strokeW;
+  ctx2d.lineJoin    = 'round';
+  ctx2d.strokeText(text, x, y);
+  ctx2d.fillStyle   = color;
+  ctx2d.fillText(text, x, y);
+  ctx2d.restore();
+}
+
+// ─── ADD MEME TO GALLERY ────────────────────
+function addMemeCard(memeCanvas, timestamp) {
+  // Remove empty state
+  const empty = document.getElementById('empty-state');
+  if (empty) empty.remove();
+
+  throwCount++;
+  document.getElementById('throw-count').textContent = throwCount;
+  document.getElementById('meme-count-tag').textContent = throwCount + ' caught';
+
+  const card = document.createElement('div');
+  card.className = 'meme-card';
+
+  const footer = document.createElement('div');
+  footer.className = 'meme-card-footer';
+
+  const timeEl = document.createElement('div');
+  timeEl.className = 'meme-time';
+  timeEl.textContent = '🕐 ' + timestamp;
+
+  const dlBtn = document.createElement('button');
+  dlBtn.className = 'meme-dl';
+  dlBtn.textContent = '⬇ Save';
+  dlBtn.addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.download = `kachrawatch_${Date.now()}.png`;
+    a.href = memeCanvas.toDataURL('image/png');
+    a.click();
+  });
+
+  footer.appendChild(timeEl);
+  footer.appendChild(dlBtn);
+  card.appendChild(memeCanvas);
+  card.appendChild(footer);
+
+  // Prepend so newest appears first
+  memeGrid.insertBefore(card, memeGrid.firstChild);
+}
+
+// ─── THROW ALERT ────────────────────────────
+let alertTO = null;
+function triggerThrowAlert() {
+  // Generate meme immediately
+  const ts = new Date().toLocaleTimeString('en', { hour12:false });
+  const memeCanvas = generateMeme(video);
+  addMemeCard(memeCanvas, ts);
+
+  // Big popup
+  const ba = document.getElementById('big-alert');
+  ba.classList.add('show');
+  clearTimeout(alertTO);
+  alertTO = setTimeout(() => ba.classList.remove('show'), 2200);
+
+  // Inline alert
+  const am = document.getElementById('alert-msg');
+  am.classList.add('show');
+  setTimeout(() => am.classList.remove('show'), 2500);
+
+  // Flash
+  videoWrap.classList.add('flash');
+  setTimeout(() => videoWrap.classList.remove('flash'), 700);
+
+  // Cam dot
+  document.getElementById('cam-dot').style.background = '#ff6b00';
+  setTimeout(() => {
+    document.getElementById('cam-dot').classList.add('live');
+    document.getElementById('cam-dot').style.background = '';
+  }, 600);
+
+  // Log
+  log(`🗑️ THROW #${throwCount} detected — meme generated!`, true);
+
+  // Scroll to gallery
+  setTimeout(() => {
+    document.getElementById('meme-grid').scrollIntoView({ behavior:'smooth', block:'start' });
+  }, 400);
+}
+
+// ─── POSE SKELETON DRAW ─────────────────────
+const PAIRS = [
+  ['left_shoulder','right_shoulder'],
+  ['left_shoulder','left_elbow'],['left_elbow','left_wrist'],
+  ['right_shoulder','right_elbow'],['right_elbow','right_wrist'],
+  ['left_shoulder','left_hip'],['right_shoulder','right_hip'],
+  ['left_hip','right_hip'],
+  ['left_hip','left_knee'],['left_knee','left_ankle'],
+  ['right_hip','right_knee'],['right_knee','right_ankle'],
+];
+
+function drawSkeleton(kps) {
+  const map = {};
+  for (const k of kps) map[k.name] = k;
+  ctx.strokeStyle = 'rgba(255,107,0,0.6)';
+  ctx.lineWidth = 2.5;
+  for (const [a,b] of PAIRS) {
+    const ka = map[a], kb = map[b];
+    if (ka && kb && ka.score > 0.3 && kb.score > 0.3) {
+      ctx.beginPath(); ctx.moveTo(ka.x, ka.y); ctx.lineTo(kb.x, kb.y); ctx.stroke();
+    }
+  }
+  for (const k of kps) {
+    if (k.score < 0.3) continue;
+    const isWrist = k.name.includes('wrist');
+    ctx.beginPath();
+    ctx.arc(k.x, k.y, isWrist ? 7 : 4, 0, Math.PI * 2);
+    ctx.fillStyle = isWrist ? '#ffcc00' : 'rgba(255,107,0,0.9)';
+    ctx.fill();
+  }
+}
+
+// ─── THROW DETECTION ────────────────────────
+function detectThrow(kps) {
+  const map = {};
+  for (const k of kps) if (k.score > 0.3) map[k.name] = k;
+
+  document.getElementById('m-pose').textContent = Object.keys(map).length > 5 ? 'Detected ✓' : 'Partial';
+
+  for (const side of ['left','right']) {
+    const wKey = side + '_wrist';
+    if (map[wKey]) {
+      wristHistory[side].push({ y: map[wKey].y, x: map[wKey].x });
+      if (wristHistory[side].length > 22) wristHistory[side].shift();
+    }
+  }
+
+  for (const side of ['left','right']) {
+    const hist = wristHistory[side];
+    if (hist.length < 12) continue;
+
+    const recent = hist.slice(-16);
+    const ys = recent.map(h => h.y);
+    const maxY = Math.max(...ys), minY = Math.min(...ys);
+    const range = maxY - minY;
+
+    const half = Math.floor(recent.length / 2);
+    const firstAvg = recent.slice(0, half).map(h => h.y).reduce((a,b)=>a+b,0) / half;
+    const secondAvg = recent.slice(half).map(h => h.y).reduce((a,b)=>a+b,0) / (recent.length - half);
+    const vel = Math.abs(firstAvg - secondAvg) / half;
+
+    document.getElementById('m-vel').textContent = vel.toFixed(1) + ' px/f';
+
+    const movingUp  = firstAvg > secondAvg;
+    const fastMotion = vel > 3.2;
+    const largeRange = range > 65;
+
+    // Elbow angle
+    let elbowExtended = false;
+    const wK = map[side+'_wrist'], eK = map[side+'_elbow'], sK = map[side+'_shoulder'];
+    if (wK && eK && sK) {
+      const v1 = {x: sK.x-eK.x, y: sK.y-eK.y};
+      const v2 = {x: wK.x-eK.x, y: wK.y-eK.y};
+      const dot = v1.x*v2.x + v1.y*v2.y;
+      const mag = Math.sqrt(v1.x**2+v1.y**2) * Math.sqrt(v2.x**2+v2.y**2);
+      if (mag > 0) {
+        const angle = Math.acos(Math.min(1, dot/mag)) * 180/Math.PI;
+        elbowExtended = angle > 125;
+      }
+    }
+
+    const score = (largeRange?1:0) + (fastMotion?1:0) + (movingUp?1:0) + (elbowExtended?1:0);
+
+    if (score >= 3 && Date.now() - lastThrowTime > THROW_COOLDOWN) {
+      lastThrowTime = Date.now();
+      wristHistory[side] = [];
+      triggerThrowAlert();
+    }
+  }
+}
+
+// ─── DETECTION LOOP ─────────────────────────
+async function detect() {
+  updateFPS();
+  ctx.clearRect(0, 0, overlay.width, overlay.height);
+
+  if (detector && video.readyState === 4) {
+    try {
+      const poses = await detector.estimatePoses(video);
+      if (poses.length > 0) {
+        drawSkeleton(poses[0].keypoints);
+        detectThrow(poses[0].keypoints);
+      } else {
+        document.getElementById('m-pose').textContent = 'Not detected';
+      }
+    } catch(e) { /* skip */ }
+  }
+  requestAnimationFrame(detect);
+}
+
+// ─── INIT ────────────────────────────────────
+startBtn.addEventListener('click', async () => {
+  startBtn.disabled = true;
+  startBtn.textContent = 'Loading model...';
+  document.getElementById('load-msg').textContent = 'Loading AI model...';
+
+  try {
+    log('Loading MoveNet Lightning...');
+    detector = await poseDetection.createDetector(
+      poseDetection.SupportedModels.MoveNet,
+      { modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING }
+    );
+    document.getElementById('m-model').textContent = 'MoveNet-L';
+    log('Model ready ✓', true);
+
+    startBtn.textContent = 'Starting camera...';
+    document.getElementById('load-msg').textContent = 'Requesting camera...';
+
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode:'user', width:640, height:480 }, audio: false
+    });
+    video.srcObject = stream;
+    await new Promise(r => video.onloadedmetadata = r);
+    video.play();
+    overlay.width  = video.videoWidth;
+    overlay.height = video.videoHeight;
+
+    loadingOv.style.display = 'none';
+    document.getElementById('cam-dot').classList.add('live');
+    document.getElementById('live-dot').style.background = '#00e676';
+    document.getElementById('live-dot').style.boxShadow  = '0 0 8px #00e676';
+    document.getElementById('live-txt').textContent = 'Live';
+    startBtn.textContent = '✓ Watching...';
+
+    log('Camera active ✓', true);
+    log('Monitoring for kachra throwing...', false);
+
+    detect();
+
+  } catch(err) {
+    log('Error: ' + err.message);
+    document.getElementById('load-msg').textContent = 'Error: ' + err.message;
+    startBtn.disabled = false;
+    startBtn.textContent = '⚡ Retry';
+  }
+});
+
+log('KachraWatch ready. Press Start!');
+</script>
+</body>
+</html>

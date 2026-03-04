@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>GreenSense — Environmental Action Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="css/styles.css"/>
+</head>
+<body>
+
+<!-- ══ NAVBAR ══ -->
+<nav id="navbar">
+  <a class="nav-logo" href="#"><div class="dot"></div>Green<em>Sense</em></a>
+  <div class="nav-links">
+    <a href="leaderboard.html" class="nav-page">
+  Green Leaderboard
+</a>
+    <button class="nav-page active" data-page="home">Home</button>
+    <button class="nav-page" data-page="about">About</button>
+    <button class="nav-page" data-page="rewards">Rewards</button>
+<a href="meme.html" class="nav-page">
+  Garbage Meme Detector
+</a> 
+</div>
+  <div class="nav-right">
+    <div class="pts-chip">🪙 <span id="navPts">0</span> pts</div>
+    <button class="btn-login" onclick="openLogin()">Sign In</button>
+  </div>
+  <div class="hamburger" onclick="toggleMenu()"><span></span><span></span><span></span></div>
+</nav>
+
+<!-- ══ TOAST ══ -->
+<div class="toast-wrap">
+  <div class="toast" id="toast"><div id="toast-main"></div><div class="ts" id="toast-sub"></div></div>
+</div>
+
+<!-- ══ REDEEM MODAL ══ -->
+<div class="redeem-modal" id="redeemModal">
+  <div class="rm-box">
+    <span class="rm-emoji" id="rm-emoji">🎉</span>
+    <div class="rm-title" id="rm-title">Reward Unlocked!</div>
+    <div class="rm-sub" id="rm-sub"></div>
+    <div class="code-box">
+      <div class="code-lbl">Your Voucher Code</div>
+      <div class="code-val" id="rm-code">GS-XXXXX</div>
+    </div>
+    <div class="code-exp">Valid 30 days · Non-transferable · One use only</div>
+    <button class="btn-rm-close" onclick="closeRedeem()">✓ Got it, Thanks!</button>
+    <div class="rm-deduct" id="rm-deduct"></div>
+  </div>
+</div>
+
+<!-- ══ LOGIN MODAL ══ -->
+<div class="login-modal" id="loginModal">
+  <div class="lm-box" style="position:relative;">
+    <div class="lm-close" onclick="closeLogin()">✕</div>
+    <div class="lm-photo">
+      <div class="lm-photo-fog"></div>
+      <div class="lm-photo-content">
+        <h3>Act for <em>the Planet.</em></h3>
+        <p>Join thousands of eco-warriors earning real rewards for protecting our environment.</p>
+        <div class="lm-perks">
+          <div class="lm-perk">Daily eco-tasks with real impact</div>
+          <div class="lm-perk">Earn Green Points every day</div>
+          <div class="lm-perk">Redeem for phone recharge &amp; vouchers</div>
+          <div class="lm-perk">Track your environmental journey</div>
+        </div>
+      </div>
+    </div>
+    <div class="lm-form">
+      <div style="margin-bottom:28px;">
+        <div class="nav-logo" style="margin-bottom:6px;">Green<em>Sense</em></div>
+        <p style="font-size:0.82rem;color:var(--lime);opacity:0.6;">Your environmental action platform</p>
+      </div>
+      <div class="lm-tabs">
+        <button class="lm-tab active" onclick="switchTab('login',this)">Sign In</button>
+        <button class="lm-tab" onclick="switchTab('register',this)">Register</button>
+      </div>
+      <!-- Login -->
+      <div id="loginForm">
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" placeholder="you@example.com"/>
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" placeholder="••••••••"/>
+        </div>
+        <div class="form-forgot">Forgot password?</div>
+        <button class="btn-form" onclick="handleLogin()">Sign In →</button>
+        <div class="lm-divider">or continue with</div>
+        <div class="social-btns">
+          <button class="social-btn">🌐 Google</button>
+          <button class="social-btn">📘 Facebook</button>
+        </div>
+      </div>
+      <!-- Register -->
+      <div id="registerForm" style="display:none;">
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" placeholder="Your name"/>
+        </div>
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" placeholder="you@example.com"/>
+        </div>
+        <div class="form-group">
+          <label>Create Password</label>
+          <input type="password" placeholder="Min. 6 characters"/>
+        </div>
+        <button class="btn-form" onclick="handleRegister()">Create Account →</button>
+        <div class="lm-divider">or</div>
+        <div class="social-btns">
+          <button class="social-btn">🌐 Google</button>
+          <button class="social-btn">📘 Facebook</button>
+        </div>
+      </div>
+      <!-- Success -->
+      <div class="lm-success" id="loginSuccess">
+        <div class="tick">🌿</div>
+        <h4>Welcome Back!</h4>
+        <p>You're now signed in. Start completing eco-tasks and earning Green Points!</p>
+        <button class="btn-form" style="margin-top:20px;" onclick="closeLogin()">Start Earning →</button>
+      </div>
+      <div class="api-status" id="apiStatus"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ PAGE: HOME ══ -->
+<div class="page active" id="page-home">
+  <section class="hero">
+    <div class="hero-img"></div>
+    <div class="hero-grad"></div>
+    <div class="hero-content">
+      <div class="hero-eyebrow"><i></i> Live Environmental Platform</div>
+      <h1 class="hero-title">Act for the<br><em>Planet.</em></h1>
+      <p class="hero-sub">Roll the dice. Complete real eco-tasks. Earn Green Points.<br>Redeem them for phone recharges, food vouchers and more.</p>
+      <div class="hero-btns">
+        <button class="btn-primary" onclick="document.getElementById('diceZone').scrollIntoView({behavior:'smooth'})">Start Rolling ↓</button>
+        <button class="btn-ghost" onclick="showPage('about')">Learn More</button>
+      </div>
+    </div>
+    <div class="scroll-hint">
+      <span>Scroll</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+    </div>
+  </section>
+
+  <div class="stat-strip">
+    <div class="strip-s"><div class="strip-n">12,400+</div><div class="strip-l">Active Members</div></div>
+    <div class="strip-s"><div class="strip-n">86,000+</div><div class="strip-l">Tasks Completed</div></div>
+    <div class="strip-s"><div class="strip-n">₹4.2L+</div><div class="strip-l">Rewards Redeemed</div></div>
+    <div class="strip-s"><div class="strip-n">340T</div><div class="strip-l">CO₂ Offset (kg)</div></div>
+  </div>
+
+  <div class="dice-zone" id="diceZone">
+    <div class="dz-header">
+      <div class="section-tag">Daily Action</div>
+      <h2 class="section-title">Roll. Act. <em>Earn.</em></h2>
+      <p class="section-body">Each roll assigns you a real-world eco-task worth Green Points. Complete it, mark it done, and watch your rewards grow.</p>
+    </div>
+
+    <div class="wallet">
+      <div style="display:flex;align-items:center;gap:16px;">
+        <div class="w-coin">🪙</div>
+        <div>
+          <div class="w-lbl">Green Points Wallet</div>
+          <div class="w-num"><span id="walletPts">0</span><small> pts</small></div>
+        </div>
+      </div>
+      <div class="goal-wrap">
+        <div class="goal-lbl">Daily Goal — 10 pts unlocks rewards</div>
+        <div class="goal-bar"><div class="goal-fill" id="goalFill"></div></div>
+        <div class="goal-text" id="goalText">0 / 10 pts today</div>
+      </div>
+    </div>
+
+    <div class="goal-banner" id="goalBanner">
+      <div style="font-size:2rem;">🏆</div>
+      <div>
+        <strong style="font-family:'Cormorant Garamond',serif;font-size:1.1rem;color:#fff;">Daily Goal Reached — Rewards Unlocked!</strong>
+        <p style="font-size:0.8rem;color:var(--lime);margin-top:3px;">Visit the <span style="color:var(--leaf2);cursor:pointer;font-weight:600;" onclick="showPage('rewards')">Rewards Store →</span></p>
+      </div>
+    </div>
+
+    <div class="stats-row">
+      <div class="sr-s"><div class="sr-n" id="srRolls">0</div><div class="sr-l">Rolls Today</div></div>
+      <div class="sr-s"><div class="sr-n" id="srDone">0</div><div class="sr-l">Tasks Done</div></div>
+      <div class="sr-s"><div class="sr-n" id="srTotal">0</div><div class="sr-l">Total Points</div></div>
+    </div>
+
+    <div class="dice-card">
+      <div class="dc-bg" id="dcBg"></div>
+      <div class="dc-inner">
+        <div class="dice-wrap">
+          <div class="dice-face" id="diceEl">🎲</div>
+          <div class="dice-badge" id="diceBadge"></div>
+        </div>
+        <button class="roll-btn" onclick="rollDice()">✦ &nbsp;Roll the Dice</button>
+        <div class="result-box" id="resultBox">
+          <div class="res-cat" id="resCat"></div>
+          <div class="res-title" id="resTitle"></div>
+          <div class="res-desc" id="resDesc"></div>
+          <div class="res-pts">🪙 <span id="resPts"></span> Green Points on completion</div>
+          <div class="res-footer">
+            <span class="res-impact" id="resImpact"></span>
+            <button class="done-btn" id="doneBtn" onclick="markDone()">Mark Done ✓</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-tag" style="display:block;text-align:center;margin-bottom:18px;">6 Eco Actions</div>
+    <div class="task-grid" id="taskGrid"></div>
+
+    <div class="prog-card">
+      <div class="prog-hd">
+        <div class="prog-title">Your Green Journey</div>
+        <div style="font-size:0.8rem;color:var(--leaf);" id="progLbl">0 / 6 completed</div>
+      </div>
+      <div class="prog-bar"><div class="prog-fill" id="progFill"></div></div>
+      <div class="badges" id="badgesWrap"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ PAGE: ABOUT ══ -->
+<div class="page" id="page-about">
+  <div class="about-hero">
+    <div class="about-hero-img"></div>
+    <div class="about-hero-grad"></div>
+    <div class="about-hero-content">
+      <h2>We exist for <em>one reason.</em></h2>
+      <p>GreenSense turns everyday environmental actions into tangible rewards — making sustainability accessible, measurable, and genuinely rewarding for everyone.</p>
+    </div>
+  </div>
+  <div class="about-body">
+    <div class="mission-grid">
+      <div class="mission-img">
+        <img src="https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?w=700&q=85" alt="Volunteers cleaning"/>
+      </div>
+      <div class="mission-text">
+        <span class="section-tag">Our Mission</span>
+        <h3>Bridging action and <em>impact</em></h3>
+        <p>The climate crisis demands collective action — but motivation is hard to sustain. GreenSense gamifies environmental responsibility with a simple premise: every eco-action earns you real, redeemable rewards.</p>
+        <p>We believe that when doing good also feels good — and rewards you — habits change. We're building a world where sustainability is the obvious, rewarding choice.</p>
+      </div>
+    </div>
+    <div class="section-tag" style="display:block;text-align:center;margin-bottom:14px;">Core Values</div>
+    <h2 class="section-title" style="text-align:center;margin-bottom:36px;">What <em>drives us</em></h2>
+    <div class="values-grid">
+      <div class="value-card"><div class="value-icon">🌿</div><div class="value-title">Real Impact</div><div class="value-desc">Every task is tied to a measurable environmental outcome — from CO₂ saved to litres of water conserved.</div></div>
+      <div class="value-card"><div class="value-icon">🤝</div><div class="value-title">Community First</div><div class="value-desc">We're a movement, not just an app. Our community supports, challenges, and inspires each other daily.</div></div>
+      <div class="value-card"><div class="value-icon">🎯</div><div class="value-title">Tangible Rewards</div><div class="value-desc">Green Points unlock real-world value: phone recharges, food vouchers, plant kits and more.</div></div>
+      <div class="value-card"><div class="value-icon">🔬</div><div class="value-title">Science-Backed</div><div class="value-desc">Our impact calculations are built on peer-reviewed environmental science.</div></div>
+      <div class="value-card"><div class="value-icon">📱</div><div class="value-title">Accessible to All</div><div class="value-desc">No special equipment needed. Tasks are designed for everyone, everywhere, every day.</div></div>
+      <div class="value-card"><div class="value-icon">♻️</div><div class="value-title">Circular Economy</div><div class="value-desc">Our reward partners are sustainable brands — so every rupee circulates back into green initiatives.</div></div>
+    </div>
+    <div class="section-tag" style="display:block;text-align:center;margin:60px 0 14px;">The Team</div>
+    <h2 class="section-title" style="text-align:center;margin-bottom:36px;">Built by <em>believers</em></h2>
+    <div class="team-row">
+      <div class="team-card"><div class="team-avatar" style="background:rgba(46,166,100,0.15);">🌳</div><div class="team-name">Aryan Mehta</div><div class="team-role">Founder &amp; CEO</div><div class="team-bio">Environmental engineer turned entrepreneur. 5 years in reforestation before founding GreenSense.</div></div>
+      <div class="team-card"><div class="team-avatar" style="background:rgba(201,151,26,0.15);">🔬</div><div class="team-name">Dr. Priya Nair</div><div class="team-role">Head of Impact Science</div><div class="team-bio">Climate scientist with a PhD from IIT Bombay. Ensures every metric is scientifically verified.</div></div>
+      <div class="team-card"><div class="team-avatar" style="background:rgba(74,120,220,0.15);">💡</div><div class="team-name">Kavya Sharma</div><div class="team-role">Product &amp; Design Lead</div><div class="team-bio">Former fintech design lead. Crafts experiences that make sustainability effortless and delightful.</div></div>
+    </div>
+    <div style="margin-top:60px;">
+      <div class="section-tag" style="display:block;text-align:center;margin-bottom:14px;">By the Numbers</div>
+      <div class="stats-banner">
+        <div><div class="sb-n">12,400+</div><div class="sb-l">Active Members</div></div>
+        <div><div class="sb-n">86,000+</div><div class="sb-l">Tasks Completed</div></div>
+        <div><div class="sb-n">340 T</div><div class="sb-l">CO₂ Offset (kg)</div></div>
+        <div><div class="sb-n">₹4.2L+</div><div class="sb-l">Rewards Given Out</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ PAGE: REWARDS ══ -->
+<div class="page" id="page-rewards">
+  <div class="rw-hero">
+    <div class="rw-hero-img"></div>
+    <div class="rw-hero-grad"></div>
+    <div class="rw-hero-content">
+      <div class="rw-pts-display">
+        <span class="coin">🪙</span>
+        <span class="val" id="rwPtsVal">0</span>
+        <span class="lbl">Green Points</span>
+      </div>
+      <h2 style="font-family:'Cormorant Garamond',serif;font-size:clamp(2.2rem,6vw,4rem);font-weight:700;color:#fff;line-height:1.1;">Rewards <em style="font-style:italic;color:var(--leaf2);">Store</em></h2>
+      <p style="font-size:0.95rem;color:rgba(200,236,216,0.65);margin-top:14px;">Turn your Green Points into real-world vouchers, recharges and eco-kits.</p>
+    </div>
+  </div>
+  <div class="rw-body">
+    <div class="threshold-card">
+      <div class="tc-icon2">⚡</div>
+      <div class="tc-text">
+        <strong>Daily Unlock: Earn 10 pts per day to open the store</strong>
+        <p>Complete eco-tasks on the Home page. Once you reach 10 pts in a day, all vouchers unlock and you can redeem using your total balance.</p>
+      </div>
+      <div class="tc-count" id="rwThresh">0 <small>/ 10 today</small></div>
+    </div>
+    <div class="section-tag" style="display:block;text-align:center;margin-bottom:14px;">Available Rewards</div>
+    <h2 class="section-title" style="text-align:center;margin-bottom:36px;">Choose your <em>reward</em></h2>
+    <div class="vc-grid" id="vcGrid"></div>
+    <div style="margin-top:70px;">
+      <div class="section-tag" style="display:block;text-align:center;margin-bottom:14px;">How It Works</div>
+      <h2 class="section-title" style="text-align:center;margin-bottom:40px;">Three steps to <em>earning</em></h2>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:22px;">
+        <div class="value-card" style="text-align:center;"><div style="font-size:2.4rem;margin-bottom:14px;">🎲</div><div class="value-title">1. Roll &amp; Act</div><div class="value-desc">Roll the dice on Home to get your daily eco-task. Complete it and mark it done.</div></div>
+        <div class="value-card" style="text-align:center;"><div style="font-size:2.4rem;margin-bottom:14px;">🪙</div><div class="value-title">2. Earn Points</div><div class="value-desc">Each completed task credits Green Points. Hit 10 pts/day to unlock the store.</div></div>
+        <div class="value-card" style="text-align:center;"><div style="font-size:2.4rem;margin-bottom:14px;">🎁</div><div class="value-title">3. Redeem</div><div class="value-desc">Pick any reward you can afford. Unique voucher code generated instantly.</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ FOOTER ══ -->
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <div class="nav-logo">Green<em>Sense</em></div>
+        <p>A platform for eco-warriors who believe every small action adds up to a planet worth living on.</p>
+      </div>
+      <div class="footer-col">
+        <h5>Platform</h5>
+        <a onclick="showPage('home')">Home &amp; Dice</a>
+        <a onclick="showPage('rewards')">Rewards Store</a>
+        <a onclick="showPage('about')">About Us</a>
+        <a onclick="openLogin()">Sign In</a>
+      </div>
+      <div class="footer-col">
+        <h5>Company</h5>
+        <a>Privacy Policy</a>
+        <a>Terms of Service</a>
+        <a>Impact Report</a>
+        <a>Contact Us</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>© 2025 GreenSense Environmental Management Platform. All rights reserved.</p>
+      <p class="eco">🌍 Every action counts.</p>
+    </div>
+  </div>
+</footer>
+
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
